@@ -1,0 +1,274 @@
+# クイックスタートについて
+本項では継続的な開発は考えず、ひとまずローカルで本テンプレートを用いて簡単にプラグインの開発を始める手順について述べる  
+初めから継続的な開発を視野に入れている人は[[Home]]から「テンプレートの使い方」に沿って順に進めていくことをお勧めする  
+
+
+## 0. 環境構築
+### このステップの目的
+ここでは、まずプラグイン開発に必須となるソフトウエアのインストールを行い、次に本テンプレートを用いて開発が始められるようになることを目指す  
+
+初めに、以下の全てをダウンロードしてインストールを行う  
+- Microsoft Visual Studio
+- BVE Trainsim
+- AtsEX
+
+そのあと、テンプレートをダウンロードしてコーディングに備える  
+
+### Microsoft Visual Studio の導入
+[公式ページ](https://visualstudio.microsoft.com/ja/downloads/)から無料の「Visual Studio Community」をダウンロードする  
+ダウンロードしたファイルを実行し、しばらくすると下のような画面が表示されるので、必要なものを選択してインストールする  
+**よく分からない場合は画像と同じもの（.NET デスクトップ開発）を選択しておけば問題ない**  
+![image](https://github.com/stop-pattern/AtsExCsTemplate/assets/40131396/3a798cc9-37bd-41e9-a8e7-9e7fd4b23c51)
+
+その後もいくつか設定項目が表示されるので、好みに応じて選択する  
+こちらもよく分からない場合は基本的にデフォルトで問題ない  
+下の画像のような画面になれば Visual Studio の導入は終了である  
+![image](https://github.com/stop-pattern/AtsExCsTemplate/assets/40131396/07a72efb-7d3c-4027-9c72-a0ab3a20879e)
+
+### BVE Trainsim の導入
+[公式ページ](https://bvets.net/jp/download/)から**5.8.7554.391以上**の任意のバージョンをダウンロードする  
+インストール方法については公式の案内を参照されたい  
+
+このとき、下の二点についても同様にダウンロードとインストールを行っておく  
+- [Microsoft .NET Framework 4.8](http://dotnet.microsoft.com/download/dotnet-framework/thank-you/net48-web-installer),
+- [DirectX End-User Runtime](http://www.microsoft.com/ja-jp/download/details.aspx?id=35&)
+
+### AtsEX の導入
+[公式ページ](https://automatic9045.github.io/AtsEX/download/)から最新版をダウンロードする  
+こちらについてもインストール方法については[公式の案内](https://automatic9045.github.io/AtsEX/download/installation-guide/)を参照されたい  
+
+### テンプレートの導入
+緑色の < > Code ボタンから Download ZIP を選択し、テンプレートのソースコードをダウンロードする  
+ダウンロードフォルダに AtsExCsTemplate-main.zip が生成されてることを確認し、その中身をドキュメント以下など任意のわかりやすい場所に解凍する  
+解凍してできた AtsExCsTemplate-main フォルダ内の AtsExCsTemplate.sln を開く  
+インストールが問題なくできている場合は規定で Visual Studio が開かれるはずである  
+
+### このステップのまとめ
+このステップで行ったことは下のとおりである  
+- ソフトウエアのインストール
+    - Visual Studio
+        - Microsoft .NET Framework 4.8
+        - DirectX End-User Runtime
+    - BVE Trainsim
+    - AtsEX
+- ソースコード
+    - ダウンロード
+    - 解凍
+
+これらの全てが問題がなくできていれば、次の2項目が確認できるはずである  
+- BVE Trainsim を用いた AtsEX サンプルシナリオの実行
+- ソースコードを Visual Studio で開いて見る
+
+これらの2点が確認出来たらこのステップは完了である  
+
+## 1. コーディング
+### このステップの目的
+ここでは構築した環境で実際にコードを書いていく  
+簡単な目標として、AtsEXのサンプルシナリオの中の「普通 一橋→六合【運転台パネルに値を渡すサンプル】」で読み込ませるプラグインを作成する  
+最終的な目標は、次の4点の実現である  
+- 知らせ灯
+    - 編成全てのドアが閉まっているときのみ点灯する
+- 速度計
+    - 列車の速度の絶対値を示す
+- 電流計
+    - 電流の値を示す
+- ノッチカット
+    - 一定の速度を超過した際にノッチを切って加速できないようにする
+
+### 開発の方針
+
+:::
+新しい機能の開発を行う際は多くの場合次の手順に沿って行うことで円滑に開発を進めることができる  
+1. 実装する機能を簡単な塊に分ける
+    - 例えば、「ATS-Sを作りたい」
+        - ロング地上子
+            - 地上子の通過を検知
+            - ベルとチャイムを鳴らす
+            - 5秒以内の確認扱いを検知
+                - ベルを止める
+                - 非常ブレーキをかける
+        - 即時停止地上子
+            - 地上子の通過を検知
+                - 非常ブレーキをかける
+2. それぞれについてどう実装できるか検討する
+    - 地上子の通過を検知
+        - `Native.BeaconPassed`イベント
+    - 非常ブレーキをかける
+        - `Tick`で`Native.Handles.Brake.GetCommandToSetNotchTo(Native.Handles.Brake.EmergencyBrakeNotch)`を含んだ`HandleCommandSet`を持つ`VehiclePluginTickResult`を返す
+3. それぞれを実装してまとめられる部分はまとめる
+:::
+### 知らせ灯
+知らせ灯はおおまかに次の2つの機能の集合といえる
+- ドアの開閉情報の収集
+- panelの出力制御
+
+つまり、ドアの開閉状況に応じてpanelの出力を変化させることができればよいわけである
+
+ドアの開閉状況は`Native.DoorOpened`イベントと`Native.DoorClosed`イベントを購読することで確認できる  
+下のような関数を用意し、`Native.DoorOpened += DoorOpened;`とすることでイベントを購読することができる  
+イベントの購読中はイベントが起こるごとに登録した関数が呼ばれるため、その関数内で変数を変更することでドアの開閉状況を外部から変数を介して確認できる  
+```cs
+/// <summary>
+/// ドアが開いた時に呼ばれる関数
+/// </summary>
+/// <param name="e"></param>
+private void DoorOpened(AtsEx.PluginHost.Native.DoorEventArgs e)
+{
+    // ドアが開いたら消す
+    door = false;
+}
+
+/// <summary>
+/// ドアが閉じた時に呼ばれる関数
+/// </summary>
+/// <param name="e"></param>
+private void DoorClosed(AtsEx.PluginHost.Native.DoorEventArgs e)
+{
+    // ドアが閉じたら点ける
+    door = true;
+}
+```
+
+panelの出力制御は次の手順で行うことができる  
+1. パネルの制御を仲介する変数を制御するパネルの数だけ用意する
+    - `IAtsPanelValue<int> panelValue;`
+1. パネルを使うための手続きを行う
+    - `panelValue = Native.AtsPanelValues.RegisterInt32(0);`
+1. 変数に対して値の操作を行う
+    - `panelValue.Value = ;`
+
+
+
+
+### 速度計
+### 電流計
+### ノッチカット
+
+### このステップのまとめ
+最終的なコードは次のとおりである  
+必ずしもこのとおりである必要はないため、各々リファレンスを確認しつつ試行錯誤してほしい  
+```cs
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using AtsEx.PluginHost.Handles;
+using AtsEx.PluginHost.Panels.Native;
+using AtsEx.PluginHost.Plugins;
+
+namespace AtsExCsTemplate.VehiclePlugin
+{
+    /// <summary>
+    /// プラグインの本体
+    /// </summary>
+    [PluginType(PluginType.VehiclePlugin)]
+    internal class VehiclePluginMain : AssemblyPluginBase
+    {
+        // パネル(ats0)の情報を格納する変数
+        private readonly IAtsPanelValue<bool> doorPanel;
+        // パネル(ats1)の情報を格納する変数
+        private readonly IAtsPanelValue<int> speedPanel;
+        // パネル(ats2)の情報を格納する変数
+        private readonly IAtsPanelValue<int> temp;
+
+        /// <summary>
+        /// プラグインが読み込まれた時に呼ばれる
+        /// 初期化を実装する
+        /// </summary>
+        /// <param name="builder"></param>
+        public VehiclePluginMain(PluginBuilder builder) : base(builder)
+        {
+            // パネルを使う手続き
+            doorPanel = Native.AtsPanelValues.RegisterBoolean(0);
+            speedPanel = Native.AtsPanelValues.RegisterInt32(1);
+            temp = Native.AtsPanelValues.RegisterInt32(2);
+            // ドアが開いた時に呼ばれる関数を登録
+            Native.DoorOpened += DoorOpened;
+            // ドアが閉じた時に呼ばれる関数を登録
+            Native.DoorClosed += DoorClosed;
+        }
+
+        /// <summary>
+        /// プラグインが解放されたときに呼ばれる
+        /// 後処理を実装する
+        /// </summary>
+        public override void Dispose()
+        {
+            Native.DoorOpened -= DoorOpened;
+            Native.DoorClosed -= DoorClosed;
+            doorPanel.Dispose();
+            speedPanel.Dispose();
+            temp.Dispose();
+        }
+
+        /// <summary>
+        /// シナリオ読み込み中に毎フレーム呼び出される
+        /// </summary>
+        /// <param name="elapsed">前回フレームからの経過時間</param>
+        public override TickResult Tick(TimeSpan elapsed)
+        {
+            // 列車の速度
+            float speed = Native.VehicleState.Speed;
+
+            // panelに速度を出力
+            speedPanel.Value = (int)speed;
+            // panelに電流を出力
+            temp.Value = (int)Native.VehicleState.Current;
+
+            // Bveに送るハンドル情報
+            VehiclePluginTickResult ret = new VehiclePluginTickResult();
+            // デフォルトではハンドルは操作しない
+            ret.HandleCommandSet = HandleCommandSet.DoNothing;
+
+            if (speed > 50) // 速度が50[km/h]以上だったら
+            {
+                // ノッチを0に設定する
+                NotchCommandBase power = Native.Handles.Power.GetCommandToSetNotchTo(0);
+                // ブレーキは変更しない
+                NotchCommandBase brake = Native.Handles.Brake.GetCommandToSetNotchTo(Native.Handles.Brake.Notch);
+                // ハンドル情報を送る
+                ret.HandleCommandSet = new HandleCommandSet(power, brake, ReverserPositionCommandBase.Continue, ConstantSpeedCommand.Disable);
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// ドアが開いた時に呼ばれる関数
+        /// </summary>
+        /// <param name="e"></param>
+        private void DoorOpened(AtsEx.PluginHost.Native.DoorEventArgs e)
+        {
+            // ドアが開いたら消す
+            doorPanel.Value = false;
+        }
+
+        /// <summary>
+        /// ドアが閉じた時に呼ばれる関数
+        /// </summary>
+        /// <param name="e"></param>
+        private void DoorClosed(AtsEx.PluginHost.Native.DoorEventArgs e)
+        {
+            // ドアが閉じたら点ける
+            doorPanel.Value = true;
+        }
+    }
+}
+```
+
+## 2. ビルド&デバッグ
+### このステップの目的
+
+ここではソースコードからdllを生成し、そのdllを使ってデバッグを行う  
+
+
+解凍してできた AtsExCsTemplate-main フォルダ内の AtsExCsTemplate.sln を開く  
+インストールが問題なくできている場合は規定で Visual Studio が開かれるはずである  
+
+
+
+### このステップのまとめ
+
+
+
+## 3. BVEで使う
