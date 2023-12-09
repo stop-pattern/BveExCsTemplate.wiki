@@ -329,19 +329,126 @@ namespace AtsExCsTemplate.VehiclePlugin
 ## このステップの目的
 前項ではソースコードからdllを生成した  
 ここではそのdllをbveに読み込ませ、実際に動作していることを確認する  
+これ以降、特記なき場合各ファイルのパスはScenarios以下のものである  
+
+なお、使用するシナリオとマップ・車両アドオンは次のとおりである  
+- 普通 一橋→六合【運転台パネルに値を渡すサンプル】  
+    `_AtsExSamples.Basic.Panel.txt`
+    - ★AtsEX サンプル  
+        `AtsEx.Samples\Vehicles\Basic\Vehicle_WithPanel.txt`
+    - AtsEX 搭載サンプル車両  
+        `AtsEx.Samples\Vehicles\Basic\Vehicle_WithPanel.txt`
 
 ## dllの配置
+dllをbveに読み込ませるためには、車両アドオンの中にプラグインを配置する必要がある  
+ここで、ビルドにより生成されたdllを車両アドオンの中に移動する  
+
+ビルドにより生成されたdllは AtsExCsTemplate-main フォルダ以下、ソースコードのある VehiclePlugin フォルダの中のbinフォルダの中にある  
+ビルド時の設定により出力先は変わるが、デフォルトの場合はプロジェクトフォルダ内のbin以下を探せばよい  
+プラグイン本体が見つかったら、コピーまたは切り取りをしておく  
+プラグインは`Scenarios/AtsEx.Samples/Vehicles/Basic/Ats_WithPanel/AtsEXPlugins/`に張り付ける  
+
 ## 参照の設定
+dllの配置は終わったがこのままではbveはプラグインを読み込んでくれないため、プラグインを読み込ませるための設定を行う  
+下に示すファイル群を編集することで、デフォルトの`AtsPanelValueTest.dll`の代わりに今回作成した`VehiclePlugin.dll`を読み込ませる  
+
+- `Scenarios/AtsEx.Samples/Vehicles/Basic/Ats_WithPanel/AtsEx.Caller.x86.VehiclePluginUsing.xml`
+- `Scenarios/AtsEx.Samples/Vehicles/Basic/Ats_WithPanel/AtsEx.Caller.x64.VehiclePluginUsing.xml`
+
+```diff_xml
+<?xml version="1.0" encoding="utf-8" ?>
+<AtsExPluginUsing xmlns="http://automatic9045.github.io/ns/xmlschemas/AtsExPluginUsingXmlSchema.xsd">
+    <Assembly Path="AtsEXPlugins\SimpleAts.dll" />
+    <Assembly Path="AtsEXPlugins\StateViewer.dll" />
+-   <Assembly Path="AtsEXPlugins\AtsPanelValueTest.dll" />
++   <Assembly Path="AtsEXPlugins\VehiclePlugin.dll" />
+</AtsExPluginUsing>
+```
+
 ## 試運転
+ここまでのすべてが終わったら実際にbveにdllを読み込んでもらい、動作の確認を行う  
+動作の確認を行うには、bveを実行して「普通 一橋→六合【運転台パネルに値を渡すサンプル】」を開く  
+シナリオが読み込まれたら、まず**右クリックメニューから VehiclePlugin.dll が読み込まれていることを確認**する  
+問題なくプラグインが読み込まれていることが確認出来たら、次に実装した各機能の動作を確認する  
+
+各機能とその確認方法を次の通り再掲する  
+> これらそれぞれの機能について、bveからは次の通りに動作を確認できる  
+> - 知らせ灯
+>     - Panel制御
+>         - ats0
+>     - 駅停車時にドアの開閉に応じて点灯・滅灯するか
+> - 速度計
+>     - Panel制御
+>         - ats1
+>     - 列車の速度の絶対値に応じて時計回りに振れるか
+> - 電流計
+>     - Panel制御
+>         - ats2
+>     - 加速すると時計回りに、減速すると反時計回りに振れるか
+> - ノッチカット
+>     - ハンドル制御
+>     - 一定の速度を超過した際にノッチが切れるか
+
+試運転を行い、これらの機能について問題がないことを確認できればこのステップは完了である  
 
 ## このステップのまとめ
-このステップではdllをbveに読み込ませ、実際に動作していることを確認した  
-bveでの読み込み時にエラーなどが発生する場合はソースコードや環境に問題があると考えられる  
-そういった問題はbveを通してデバッグを行うことで解決できることが多い  
+このステップではdllをbveに読み込ませるための作業を行い、プラグインが正常に読み込まれ動作することを確認した  
+bveでの読み込み時にエラーが発生する場合や、プラグインは正常に読み込まれるが動作がおかしい場合には、ソースコードや環境に問題があると考えられる  
+そういった問題は後述のデバッグを行うことで解決できることが多い  
 
-この手続きによりソースコードは他のプログラムから呼び出せるアセンブリの形になったといえる  
-エラーが出てビルドできない場合はエラーコードを読み、ソースコードを修正して再度ビルドを行って欲しい  
-
+このステップでの作業後のディレクトリ構成を次に示す  
+<details>
+  <summary>ディレクトリ構成</summary>
+星印はファイルの変更や更新を意味する  
+```text
+Scenarios
+├ _AtsExSamples.Basic.Panel.txt
+└ AtsEx.Samples
+　 ├ Maps
+　 │ └ ...
+　 ├ Thumbnails
+　 │ └ ...
+　 └ Vehicles
+　 　 ├ E217r
+　 　 │ └ ...
+　 　 └ Basic
+　 　 　 ├ Ats_CooperatingWithMapPlugin
+　 　 　 │ └ ...
+　 　 　 ├ Ats_Empty
+　 　 　 │ └ ...
+　 　 　 ├ Ats_Simple
+　 　 　 │ └ ...
+　 　 　 ├ Ats_WithPanel
+　 　 　 │ ├ AtsEXPlugins
+　 　 　 │ │ ├ AtsPanelValueTest.dll
+　 　 　 │ │ ├ SimpleAts.dll
+　 　 　 │ │ ├ StateViewer.dll
+☆ 　 　 │ │ └ VehiclePlugin.dll　<= 追加
+　 　 　 │ ├ AtsEx.Caller.txt
+　 　 　 │ ├ AtsEx.Caller.x64.dll
+　 　 　 │ ├ AtsEx.Caller.x64.VehicleConfig.xml
+☆ 　 　 │ ├ AtsEx.Caller.x64.VehiclePluginUsing.xml    <= 編集
+　 　 　 │ ├ AtsEx.Caller.x86.dll
+　 　 　 │ ├ AtsEx.Caller.x86.VehicleConfig.xml
+☆ 　 　 │ └ AtsEx.Caller.x86.VehiclePluginUsing.xml    <= 編集
+　 　 　 ├ DummyAts
+　 　 　 │ └ ...
+　 　 　 ├ Notch
+　 　 　 │ └ ...
+　 　 　 ├ Panel
+　 　 　 │ └ ...
+　 　 　 ├ _Readme.txt
+　 　 　 ├ Ats.wav
+　 　 　 ├ Null.wav
+　 　 　 ├ Parameters.txt
+　 　 　 ├ Sound.txt
+　 　 　 ├ Vehicle_AsInputDevice.txt
+　 　 　 ├ Vehicle_AsInputDevice.VehiclePluginUsing.xml
+　 　 　 ├ Vehicle_CooperatingWithMapPlugin.txt
+　 　 　 ├ Vehicle_Empty.txt
+　 　 　 ├ Vehicle_Simple.txt
+　 　 　 └ Vehicle_WithPanel.txt
+</details>
 
 
 # 2. デバッグ
