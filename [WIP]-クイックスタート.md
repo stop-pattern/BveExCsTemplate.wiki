@@ -81,6 +81,7 @@
 
 <details>
   <summary>方針</summary>
+  
 新しい機能の開発を行う際は多くの場合次の手順に沿って行うことで円滑に開発を進めることができる  
 1. 実装する機能を簡単な塊に分ける
     - 例えば、「ATS-Sを作りたい」
@@ -99,6 +100,7 @@
     - 非常ブレーキをかける
         - `Tick`で`Native.Handles.Brake.GetCommandToSetNotchTo(Native.Handles.Brake.EmergencyBrakeNotch)`を含んだ`HandleCommandSet`を持つ`VehiclePluginTickResult`を返す
 3. それぞれを実装してまとめられる部分はまとめる
+
 </details>
 
 ## 知らせ灯
