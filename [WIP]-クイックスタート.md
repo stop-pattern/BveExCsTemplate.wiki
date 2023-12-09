@@ -79,32 +79,34 @@
 
 ## 開発の方針
 
-:::
-新しい機能の開発を行う際は多くの場合次の手順に沿って行うことで円滑に開発を進めることができる  
-1. 実装する機能を簡単な塊に分ける
-    - 例えば、「ATS-Sを作りたい」
-        - ロング地上子
-            - 地上子の通過を検知
-            - ベルとチャイムを鳴らす
-            - 5秒以内の確認扱いを検知
-                - ベルを止める
-                - 非常ブレーキをかける
-        - 即時停止地上子
-            - 地上子の通過を検知
-                - 非常ブレーキをかける
-2. それぞれについてどう実装できるか検討する
-    - 地上子の通過を検知
-        - `Native.BeaconPassed`イベント
-    - 非常ブレーキをかける
-        - `Tick`で`Native.Handles.Brake.GetCommandToSetNotchTo(Native.Handles.Brake.EmergencyBrakeNotch)`を含んだ`HandleCommandSet`を持つ`VehiclePluginTickResult`を返す
-3. それぞれを実装してまとめられる部分はまとめる
-:::
+<details>
+  <summary>方針</summary>
+    新しい機能の開発を行う際は多くの場合次の手順に沿って行うことで円滑に開発を進めることができる  
+    1. 実装する機能を簡単な塊に分ける
+        - 例えば、「ATS-Sを作りたい」
+            - ロング地上子
+                - 地上子の通過を検知
+                - ベルとチャイムを鳴らす
+                - 5秒以内の確認扱いを検知
+                    - ベルを止める
+                    - 非常ブレーキをかける
+            - 即時停止地上子
+                - 地上子の通過を検知
+                    - 非常ブレーキをかける
+    2. それぞれについてどう実装できるか検討する
+        - 地上子の通過を検知
+            - `Native.BeaconPassed`イベント
+        - 非常ブレーキをかける
+            - `Tick`で`Native.Handles.Brake.GetCommandToSetNotchTo(Native.Handles.Brake.EmergencyBrakeNotch)`を含んだ`HandleCommandSet`を持つ`VehiclePluginTickResult`を返す
+    3. それぞれを実装してまとめられる部分はまとめる
+</details>
+
 ## 知らせ灯
-知らせ灯はおおまかに次の2つの機能の集合といえる
+知らせ灯はおおまかに次の2つの機能の集合といえる  
 - ドアの開閉情報の収集
 - panelの出力制御
 
-つまり、ドアの開閉状況に応じてpanelの出力を変化させることができればよいわけである
+つまり、ドアの開閉状況に応じてpanelの出力を変化させることができればよいわけである  
 
 ドアの開閉状況は`Native.DoorOpened`イベントと`Native.DoorClosed`イベントを購読することで確認できる  
 下のような関数を用意し、`Native.DoorOpened += DoorOpened;`とすることでイベントを購読することができる  
@@ -168,115 +170,117 @@ panelの出力制御は次の手順で行うことができる
 
 最終的なコードは次のとおりである  
 必ずしもこのとおりである必要はないため、各々リファレンスを確認しつつ試行錯誤してほしい  
-```cs
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using AtsEx.PluginHost.Handles;
-using AtsEx.PluginHost.Panels.Native;
-using AtsEx.PluginHost.Plugins;
+<details>
+  <summary>コード全体</summary>
+    ```cs
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text;
+    using System.Threading.Tasks;
+    using AtsEx.PluginHost.Handles;
+    using AtsEx.PluginHost.Panels.Native;
+    using AtsEx.PluginHost.Plugins;
 
-namespace AtsExCsTemplate.VehiclePlugin
-{
-    /// <summary>
-    /// プラグインの本体
-    /// </summary>
-    [PluginType(PluginType.VehiclePlugin)]
-    internal class VehiclePluginMain : AssemblyPluginBase
+    namespace AtsExCsTemplate.VehiclePlugin
     {
-        // パネル(ats0)の情報を格納する変数
-        private readonly IAtsPanelValue<bool> doorPanel;
-        // パネル(ats1)の情報を格納する変数
-        private readonly IAtsPanelValue<int> speedPanel;
-        // パネル(ats2)の情報を格納する変数
-        private readonly IAtsPanelValue<int> temp;
-
         /// <summary>
-        /// プラグインが読み込まれた時に呼ばれる
-        /// 初期化を実装する
+        /// プラグインの本体
         /// </summary>
-        /// <param name="builder"></param>
-        public VehiclePluginMain(PluginBuilder builder) : base(builder)
+        [PluginType(PluginType.VehiclePlugin)]
+        internal class VehiclePluginMain : AssemblyPluginBase
         {
-            // パネルを使う手続き
-            doorPanel = Native.AtsPanelValues.RegisterBoolean(0);
-            speedPanel = Native.AtsPanelValues.RegisterInt32(1);
-            temp = Native.AtsPanelValues.RegisterInt32(2);
-            // ドアが開いた時に呼ばれる関数を登録
-            Native.DoorOpened += DoorOpened;
-            // ドアが閉じた時に呼ばれる関数を登録
-            Native.DoorClosed += DoorClosed;
-        }
+            // パネル(ats0)の情報を格納する変数
+            private readonly IAtsPanelValue<bool> doorPanel;
+            // パネル(ats1)の情報を格納する変数
+            private readonly IAtsPanelValue<int> speedPanel;
+            // パネル(ats2)の情報を格納する変数
+            private readonly IAtsPanelValue<int> temp;
 
-        /// <summary>
-        /// プラグインが解放されたときに呼ばれる
-        /// 後処理を実装する
-        /// </summary>
-        public override void Dispose()
-        {
-            Native.DoorOpened -= DoorOpened;
-            Native.DoorClosed -= DoorClosed;
-            doorPanel.Dispose();
-            speedPanel.Dispose();
-            temp.Dispose();
-        }
-
-        /// <summary>
-        /// シナリオ読み込み中に毎フレーム呼び出される
-        /// </summary>
-        /// <param name="elapsed">前回フレームからの経過時間</param>
-        public override TickResult Tick(TimeSpan elapsed)
-        {
-            // 列車の速度
-            float speed = Native.VehicleState.Speed;
-
-            // panelに速度を出力
-            speedPanel.Value = (int)speed;
-            // panelに電流を出力
-            temp.Value = (int)Native.VehicleState.Current;
-
-            // Bveに送るハンドル情報
-            VehiclePluginTickResult ret = new VehiclePluginTickResult();
-            // デフォルトではハンドルは操作しない
-            ret.HandleCommandSet = HandleCommandSet.DoNothing;
-
-            if (speed > 50) // 速度が50[km/h]以上だったら
+            /// <summary>
+            /// プラグインが読み込まれた時に呼ばれる
+            /// 初期化を実装する
+            /// </summary>
+            /// <param name="builder"></param>
+            public VehiclePluginMain(PluginBuilder builder) : base(builder)
             {
-                // ノッチを0に設定する
-                NotchCommandBase power = Native.Handles.Power.GetCommandToSetNotchTo(0);
-                // ブレーキは変更しない
-                NotchCommandBase brake = Native.Handles.Brake.GetCommandToSetNotchTo(Native.Handles.Brake.Notch);
-                // ハンドル情報を送る
-                ret.HandleCommandSet = new HandleCommandSet(power, brake, ReverserPositionCommandBase.Continue, ConstantSpeedCommand.Disable);
+                // パネルを使う手続き
+                doorPanel = Native.AtsPanelValues.RegisterBoolean(0);
+                speedPanel = Native.AtsPanelValues.RegisterInt32(1);
+                temp = Native.AtsPanelValues.RegisterInt32(2);
+                // ドアが開いた時に呼ばれる関数を登録
+                Native.DoorOpened += DoorOpened;
+                // ドアが閉じた時に呼ばれる関数を登録
+                Native.DoorClosed += DoorClosed;
             }
-            return ret;
-        }
 
-        /// <summary>
-        /// ドアが開いた時に呼ばれる関数
-        /// </summary>
-        /// <param name="e"></param>
-        private void DoorOpened(AtsEx.PluginHost.Native.DoorEventArgs e)
-        {
-            // ドアが開いたら消す
-            doorPanel.Value = false;
-        }
+            /// <summary>
+            /// プラグインが解放されたときに呼ばれる
+            /// 後処理を実装する
+            /// </summary>
+            public override void Dispose()
+            {
+                Native.DoorOpened -= DoorOpened;
+                Native.DoorClosed -= DoorClosed;
+                doorPanel.Dispose();
+                speedPanel.Dispose();
+                temp.Dispose();
+            }
 
-        /// <summary>
-        /// ドアが閉じた時に呼ばれる関数
-        /// </summary>
-        /// <param name="e"></param>
-        private void DoorClosed(AtsEx.PluginHost.Native.DoorEventArgs e)
-        {
-            // ドアが閉じたら点ける
-            doorPanel.Value = true;
+            /// <summary>
+            /// シナリオ読み込み中に毎フレーム呼び出される
+            /// </summary>
+            /// <param name="elapsed">前回フレームからの経過時間</param>
+            public override TickResult Tick(TimeSpan elapsed)
+            {
+                // 列車の速度
+                float speed = Native.VehicleState.Speed;
+
+                // panelに速度を出力
+                speedPanel.Value = (int)speed;
+                // panelに電流を出力
+                temp.Value = (int)Native.VehicleState.Current;
+
+                // Bveに送るハンドル情報
+                VehiclePluginTickResult ret = new VehiclePluginTickResult();
+                // デフォルトではハンドルは操作しない
+                ret.HandleCommandSet = HandleCommandSet.DoNothing;
+
+                if (speed > 50) // 速度が50[km/h]以上だったら
+                {
+                    // ノッチを0に設定する
+                    NotchCommandBase power = Native.Handles.Power.GetCommandToSetNotchTo(0);
+                    // ブレーキは変更しない
+                    NotchCommandBase brake = Native.Handles.Brake.GetCommandToSetNotchTo(Native.Handles.Brake.Notch);
+                    // ハンドル情報を送る
+                    ret.HandleCommandSet = new HandleCommandSet(power, brake, ReverserPositionCommandBase.Continue, ConstantSpeedCommand.Disable);
+                }
+                return ret;
+            }
+
+            /// <summary>
+            /// ドアが開いた時に呼ばれる関数
+            /// </summary>
+            /// <param name="e"></param>
+            private void DoorOpened(AtsEx.PluginHost.Native.DoorEventArgs e)
+            {
+                // ドアが開いたら消す
+                doorPanel.Value = false;
+            }
+
+            /// <summary>
+            /// ドアが閉じた時に呼ばれる関数
+            /// </summary>
+            /// <param name="e"></param>
+            private void DoorClosed(AtsEx.PluginHost.Native.DoorEventArgs e)
+            {
+                // ドアが閉じたら点ける
+                doorPanel.Value = true;
+            }
         }
     }
-}
-```
-
+    ```
+</details>
 
 # 2. ビルド
 ## このステップの目的
